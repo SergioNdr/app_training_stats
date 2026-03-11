@@ -1,4 +1,4 @@
-const CACHE_NAME = 'training-analytics-v2';
+const CACHE_NAME = 'training-analytics-v3';
 const urlsToCache = [
   './',
   'index.html',
@@ -21,14 +21,31 @@ self.addEventListener('install', event => {
 });
 
 self.addEventListener('fetch', event => {
+  if (event.request.method !== 'GET') return;
+
   event.respondWith(
     caches.match(event.request)
-      .then(response => {
+      .then(cachedResponse => {
         // Cache hit - return response
-        if (response) {
-          return response;
+        if (cachedResponse) {
+          return cachedResponse;
         }
-        return fetch(event.request);
+
+        // Cache miss - fetch from network
+        return fetch(event.request).then(networkResponse => {
+          // Check if valid response
+          if (!networkResponse || networkResponse.status !== 200 || (networkResponse.type !== 'basic' && networkResponse.type !== 'cors')) {
+            return networkResponse;
+          }
+
+          // Clone response to put in cache
+          const responseToCache = networkResponse.clone();
+          caches.open(CACHE_NAME).then(cache => {
+            cache.put(event.request, responseToCache);
+          });
+
+          return networkResponse;
+        });
       })
   );
 });
